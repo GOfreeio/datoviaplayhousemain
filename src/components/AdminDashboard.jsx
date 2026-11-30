@@ -568,7 +568,11 @@ export default function AdminDashboard({ apiUrl }) {
                     <td>{getContactValue(contact, ["name", "fullName"])}</td>
                     <td>{getContactValue(contact, ["email", "emailAddress"])}</td>
                     <td>{getContactValue(contact, ["subject"])}</td>
-                    <td className="admin-message-cell">{getContactValue(contact, ["message"])}</td>
+                    <td className="admin-message-cell">
+                      <div className="admin-message-content">
+                        {getContactValue(contact, ["message"])}
+                      </div>
+                    </td>
                     <td>{formatSubmittedDate(getContactValue(contact, ["createdAt", "created_at", "submittedAt"]))}</td>
                   </tr>
                 ))}
