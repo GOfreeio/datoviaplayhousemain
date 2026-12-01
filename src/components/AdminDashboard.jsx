@@ -62,6 +62,68 @@ function formatApplicationAnswer(value) {
   return value || "—";
 }
 
+function getApplicationExportValue(application, keys) {
+  const value = getContactValue(application, keys);
+  if (Array.isArray(value)) return value.join(", ");
+  if (value === true) return "Yes";
+  if (value === false) return "No";
+  return value == null ? "" : String(value);
+}
+
+function escapeCsvValue(value) {
+  const text = String(value ?? "");
+  const safeText = /^[\t\r\n ]*[=+\-@]/.test(text) ? `'${text}` : text;
+  return `"${safeText.replace(/"/g, '""')}"`;
+}
+
+function downloadApplicationsExcel(applications) {
+  const columns = [
+    { heading: "Applicant name", keys: ["name", "fullName"] },
+    { heading: "Email address", keys: ["email", "emailAddress"] },
+    { heading: "WhatsApp or contact number", keys: ["phone"] },
+    { heading: "Resume URL", keys: ["resumeUrl"] },
+    { heading: "Location", keys: ["location", "countryAndCity"] },
+    { heading: "Native language", keys: ["nativeLanguage"] },
+    { heading: "Other languages", keys: ["otherLanguages"] },
+    { heading: "Language proficiency", keys: ["languageProficiency"] },
+    {
+      heading: "Additional language expertise",
+      keys: ["hasAdditionalLanguageExpertise", "additionalLanguageExpertise"],
+    },
+    { heading: "Expertise details", keys: ["additionalLanguageExpertiseDetails", "additionalLanguageExpertise"] },
+    { heading: "Project types", keys: ["projectTypes", "interestedProjectTypes"] },
+    { heading: "Professional expertise", keys: ["professionalExpertise"] },
+    { heading: "Relevant experience", keys: ["hasRelevantExperience", "previousExperience"] },
+    { heading: "Submitted", keys: ["createdAt", "created_at", "submittedAt"] },
+  ];
+  const rows = [
+    columns.map((column) => column.heading),
+    ...applications.map((application) => columns.map((column) => {
+      if (column.heading === "Submitted") {
+        return formatSubmittedDate(getContactValue(application, column.keys));
+      }
+      if (column.heading === "Expertise details") {
+        const detail = getContactValue(application, column.keys);
+        return detail === "Yes" || detail === "No" ? "" : getApplicationExportValue(application, column.keys);
+      }
+      return getApplicationExportValue(application, column.keys);
+    })),
+  ];
+  const csv = `\uFEFF${rows.map((row) => row.map(escapeCsvValue).join(",")).join("\r\n")}`;
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = `career-applications-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  }
+}
+
 function CareerApplicationCard({ application, index }) {
   const resumeUrl = getSafeResumeUrl(application.resumeUrl);
   const additionalLanguageExpertise = getContactValue(application, [
@@ -147,6 +209,7 @@ export default function AdminDashboard({ apiUrl }) {
   const [loginError, setLoginError] = useState("");
   const [contactsError, setContactsError] = useState("");
   const [applicationsError, setApplicationsError] = useState("");
+  const [applicationsExportError, setApplicationsExportError] = useState("");
 
   useEffect(() => {
     if (!token) return undefined;
@@ -375,6 +438,16 @@ export default function AdminDashboard({ apiUrl }) {
     setCareerJobError("");
     setCareerJobMessage("");
     setLoginError("");
+    setApplicationsExportError("");
+  }
+
+  function handleApplicationsDownload() {
+    setApplicationsExportError("");
+    try {
+      downloadApplicationsExcel(applications);
+    } catch (error) {
+      setApplicationsExportError(error.message || "Could not download career applications.");
+    }
   }
 
   if (!token) {
@@ -584,10 +657,22 @@ export default function AdminDashboard({ apiUrl }) {
       <section className="admin-panel admin-applications-panel" aria-labelledby="career-applications-heading">
         <div className="admin-table-heading">
           <h2 id="career-applications-heading">Career applications</h2>
-          {!loadingApplications && !applicationsError && <span>{applications.length} applications</span>}
+          {!loadingApplications && !applicationsError && (
+            <div className="admin-table-actions">
+              <span>{applications.length} applications</span>
+              {applications.length > 0 && (
+                <button className="admin-logout" type="button" onClick={handleApplicationsDownload}>
+                  Download Excel (.csv)
+                </button>
+              )}
+            </div>
+          )}
         </div>
         {loadingApplications && <p className="admin-feedback" role="status">Loading career applications...</p>}
         {applicationsError && <p className="admin-feedback admin-feedback-error" role="alert">{applicationsError}</p>}
+        {applicationsExportError && (
+          <p className="admin-feedback admin-feedback-error" role="alert">{applicationsExportError}</p>
+        )}
         {!loadingApplications && !applicationsError && applications.length === 0 && (
           <p className="admin-feedback">No career applications yet.</p>
         )}

@@ -2536,6 +2536,12 @@ h1 span,
   font-size: 13px;
 }
 
+.admin-table-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
 .admin-feedback {
   margin: 16px 0;
   color: #52616a;
@@ -3823,6 +3829,10 @@ h1 span,
     align-items: flex-start;
     flex-direction: column;
     gap: 8px;
+  }
+
+  .admin-table-actions {
+    flex-wrap: wrap;
   }
 
   .career-listings {
